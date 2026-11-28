@@ -6,6 +6,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>INTEX - Admin</title>
 <style>
+  .photo-preview {
+  display: none;
+  width: 100%;
+  max-width: 300px;
+  max-height: 220px;
+  object-fit: contain;
+  margin: 10px 0;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+}
+
+.photo-status {
+  font-size: 13px;
+  margin: 8px 0;
+  color: #666;
+}
 *{box-sizing:border-box}
 body{margin:0;background:#f3f4f6;color:#222;font-family:Arial,sans-serif}
 header{background:#111827;color:white;padding:18px 20px}
@@ -56,8 +72,19 @@ button:disabled{opacity:.5}
 <div><label>Harga modal (Rp)</label><input id="cost" type="number" min="0" required></div>
 <div><label>Stok</label><input id="stock" type="number" min="0" step="1" value="0" required></div>
 </div>
-<label>URL foto produk (opsional)</label>
-<input id="image" type="url" placeholder="https://...">
+<label>Foto produk</label>
+
+<input
+  id="photo"
+  type="file"
+  accept="image/jpeg,image/png,image/webp"
+>
+
+<img id="photoPreview" class="photo-preview" alt="Preview foto produk">
+
+<div id="photoStatus" class="photo-status"></div>
+
+<input id="image" type="hidden">
 <label>Deskripsi (opsional)</label>
 <input id="description">
 <p class="small">Harga jual otomatis dihitung dari modal +20%.</p>
