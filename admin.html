@@ -1,0 +1,218 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INTEX - Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f4f6;color:#222;font-family:Arial,sans-serif}
+header{background:#111827;color:white;padding:18px 20px}
+header h1{margin:0;font-size:24px}
+main{max-width:900px;margin:20px auto;padding:0 15px}
+.card{background:white;padding:20px;border-radius:12px;margin-bottom:18px;box-shadow:0 2px 8px #00000010}
+h2{margin-top:0;font-size:20px}
+input,button{font:inherit;padding:12px;border-radius:7px}
+input{width:100%;border:1px solid #ccc;margin:5px 0 12px}
+button{border:0;background:#111827;color:white;cursor:pointer}
+button.secondary{background:#6b7280}
+button.danger{background:#b91c1c}
+button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.product{border:1px solid #ddd;border-radius:10px;padding:15px;margin:12px 0}
+.product img{width:100%;max-height:180px;object-fit:contain}
+.actions{display:flex;gap:8px;margin-top:10px}
+.actions button{flex:1}
+.small{color:#666;font-size:13px}
+#app{display:none}
+#message{margin:10px 0;color:#b91c1c}
+@media(max-width:600px){.grid{grid-template-columns:1fr}main{margin:12px auto}.card{padding:15px}}
+</style>
+</head>
+<body>
+<header><h1>INTEX | Admin</h1></header>
+<main>
+<section class="card" id="login">
+<h2>Login Admin</h2>
+<label>Password admin</label>
+<input id="password" type="password" autocomplete="current-password">
+<button onclick="login()">Login</button>
+<div id="message"></div>
+</section>
+
+<div id="app">
+<section class="card">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+<h2>Tambah Produk</h2>
+<button class="secondary" onclick="logout()">Logout</button>
+</div>
+<form id="productForm">
+<label>Nama produk</label>
+<input id="name" required>
+<label>Kategori</label>
+<input id="category" placeholder="Contoh: Daun Velg">
+<div class="grid">
+<div><label>Harga modal (Rp)</label><input id="cost" type="number" min="0" required></div>
+<div><label>Stok</label><input id="stock" type="number" min="0" step="1" value="0" required></div>
+</div>
+<label>URL foto produk (opsional)</label>
+<input id="image" type="url" placeholder="https://...">
+<label>Deskripsi (opsional)</label>
+<input id="description">
+<p class="small">Harga jual otomatis dihitung dari modal +20%.</p>
+<button type="submit">Simpan Produk</button>
+</form>
+<div id="formMessage"></div>
+</section>
+
+<section class="card">
+<h2>Daftar Produk</h2>
+<div id="products">Memuat produk...</div>
+</section>
+</div>
+</main>
+
+<script>
+const API = "https://intex-admin-api.setiyonotio977.workers.dev";
+let token = sessionStorage.getItem("intex_token") || "";
+
+async function request(path, options={}) {
+  options.headers = {
+    "Content-Type":"application/json",
+    "Authorization":"Bearer "+token,
+    ...(options.headers||{})
+  };
+  const r = await fetch(API+path, options);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || "Permintaan gagal");
+  return data;
+}
+
+async function login(){
+  const msg=document.getElementById("message");
+  msg.textContent="";
+  try{
+    const r=await fetch(API+"/login",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({password:document.getElementById("password").value})
+    });
+    const data=await r.json();
+    if(!r.ok) throw new Error(data.error||"Login gagal");
+    token=data.token;
+    sessionStorage.setItem("intex_token",token);
+    showApp();
+  }catch(e){msg.textContent=e.message;}
+}
+
+function showApp(){
+  document.getElementById("login").style.display="none";
+  document.getElementById("app").style.display="block";
+  loadProducts();
+}
+
+function logout(){
+  token="";
+  sessionStorage.removeItem("intex_token");
+  document.getElementById("app").style.display="none";
+  document.getElementById("login").style.display="block";
+}
+
+function rupiah(n){
+  return "Rp"+Number(n||0).toLocaleString("id-ID");
+}
+
+async function loadProducts(){
+  const box=document.getElementById("products");
+  box.textContent="Memuat produk...";
+  try{
+    const products=await request("/products");
+    if(!products.length){box.textContent="Belum ada produk.";return;}
+    box.innerHTML="";
+    products.forEach(p=>{
+      const div=document.createElement("div");
+      div.className="product";
+      const img=p.image_url
+        ? `<img src="${escapeAttr(p.image_url)}" alt="">` : "";
+      div.innerHTML=`
+        ${img}
+        <h3>${escapeHtml(p.name)}</h3>
+        <p>${escapeHtml(p.category||"")}</p>
+        <p>Modal: ${rupiah(p.cost_price)}</p>
+        <p>Harga jual: <b>${rupiah(p.selling_price)}</b></p>
+        <p>Stok: ${p.stock}</p>
+        <div class="actions">
+          <button class="secondary" data-edit="${p.id}">Edit</button>
+          <button class="danger" data-delete="${p.id}">Hapus</button>
+        </div>`;
+      div.querySelector("[data-edit]").onclick=()=>editProduct(p);
+      div.querySelector("[data-delete]").onclick=()=>deleteProduct(p.id);
+      box.appendChild(div);
+    });
+  }catch(e){box.textContent=e.message;}
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function escapeAttr(s){return escapeHtml(s);}
+
+document.getElementById("productForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const msg=document.getElementById("formMessage");
+  msg.textContent="";
+  const p={
+    name:document.getElementById("name").value.trim(),
+    category:document.getElementById("category").value.trim(),
+    cost_price:Number(document.getElementById("cost").value),
+    stock:Number(document.getElementById("stock").value),
+    image_url:document.getElementById("image").value.trim(),
+    description:document.getElementById("description").value.trim()
+  };
+  try{
+    await request("/products",{method:"POST",body:JSON.stringify(p)});
+    msg.textContent="Produk berhasil disimpan.";
+    e.target.reset();
+    document.getElementById("stock").value=0;
+    loadProducts();
+  }catch(err){msg.textContent=err.message;}
+});
+
+async function editProduct(p){
+  const name=prompt("Nama produk:",p.name);
+  if(name===null)return;
+  const category=prompt("Kategori:",p.category||"");
+  if(category===null)return;
+  const cost=prompt("Harga modal:",p.cost_price);
+  if(cost===null)return;
+  const stock=prompt("Stok:",p.stock);
+  if(stock===null)return;
+  const image=prompt("URL foto:",p.image_url||"");
+  if(image===null)return;
+  const description=prompt("Deskripsi:",p.description||"");
+  if(description===null)return;
+  try{
+    await request("/products/"+p.id,{
+      method:"PUT",
+      body:JSON.stringify({
+        name,category,cost_price:Number(cost),stock:Number(stock),
+        image_url:image,description
+      })
+    });
+    loadProducts();
+  }catch(e){alert(e.message);}
+}
+
+async function deleteProduct(id){
+  if(!confirm("Yakin ingin menghapus produk ini?"))return;
+  try{
+    await request("/products/"+id,{method:"DELETE"});
+    loadProducts();
+  }catch(e){alert(e.message);}
+}
+
+if(token)showApp();
+</script>
+</body>
+</html>
