@@ -115,51 +115,54 @@ button:disabled{opacity:.5}
       <button type="submit" id="saleButton">Simpan Penjualan</button>
     </form>
   </section>
+
   <section class="card">
-  <h2>Laporan Penjualan</h2>
+    <h2>Laporan Penjualan</h2>
 
-  <label>Dari tanggal</label>
-  <input id="reportStart" type="date">
+    <label>Dari tanggal</label>
+    <input id="reportStart" type="date">
 
-  <label>Sampai tanggal</label>
-  <input id="reportEnd" type="date">
+    <label>Sampai tanggal</label>
+    <input id="reportEnd" type="date">
 
-  <button type="button" onclick="loadSales()">Tampilkan Laporan</button>
-  <button type="button" class="secondary" onclick="resetReport()">Semua Tanggal</button>
+    <button type="button" onclick="loadSales()">Tampilkan Laporan</button>
+    <button type="button" class="secondary" onclick="resetReport()">Semua Tanggal</button>
 
-  <div class="grid" style="margin-top:15px">
-    <div>
-      <p class="small">Total omzet</p>
-      <h3 id="reportRevenue">Rp0</h3>
+    <div class="grid" style="margin-top:15px">
+      <div>
+        <p class="small">Total omzet</p>
+        <h3 id="reportRevenue">Rp0</h3>
+      </div>
+      <div>
+        <p class="small">Barang terjual</p>
+        <h3 id="reportQuantity">0</h3>
+      </div>
+      <div>
+        <p class="small">Jumlah transaksi</p>
+        <h3 id="reportTransactions">0</h3>
+      </div>
     </div>
-    <div>
-      <p class="small">Barang terjual</p>
-      <h3 id="reportQuantity">0</h3>
-    </div>
-    <div>
-      <p class="small">Jumlah transaksi</p>
-      <h3 id="reportTransactions">0</h3>
-    </div>
-  </div>
-</section>
+  </section>
 
   <section class="card">
     <h2>Riwayat Penjualan</h2>
     <button type="button" class="secondary" onclick="loadSales()">Muat Ulang Riwayat</button>
-     <table style="width:100%;border-collapse:collapse;margin-top:12px">
-  <thead>
-    <tr>
-      <th>Tanggal</th>
-      <th>Produk</th>
-      <th>Jumlah</th>
-      <th>Harga</th>
-      <th>Total</th>
-    </tr>
-  </thead>
-  <tbody id="salesTableBody">
-    <tr><td colspan="5">Memuat riwayat...</td></tr>
-  </tbody>
-</table>
+
+    <table style="width:100%;border-collapse:collapse;margin-top:12px">
+      <thead>
+        <tr>
+          <th>Tanggal</th>
+          <th>Produk</th>
+          <th>Jumlah</th>
+          <th>Harga</th>
+          <th>Total</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody id="salesTableBody">
+        <tr><td colspan="6">Memuat riwayat...</td></tr>
+      </tbody>
+    </table>
   </section>
 
   <section class="card">
@@ -170,12 +173,13 @@ button:disabled{opacity:.5}
 </main>
 
 <script>
-  const salesTableBody = document.getElementById("salesTableBody");
+const salesTableBody = document.getElementById("salesTableBody");
 const saleProduct = document.getElementById("saleProduct");
 const saleInfo = document.getElementById("saleInfo");
 const saleForm = document.getElementById("saleForm");
 const saleQuantity = document.getElementById("saleQuantity");
-  const API = "https://intex-admin-api.setiyonotio977.workers.dev";
+
+const API = "https://intex-admin-api.setiyonotio977.workers.dev";
 let token = sessionStorage.getItem("intex_token") || "";
 
 async function request(path, options = {}) {
@@ -250,8 +254,7 @@ function escapeHtml(s) {
 function escapeAttr(s) {
   return escapeHtml(s);
 }
-
-/* TAMPILKAN PRODUK */
+  /* TAMPILKAN PRODUK */
 async function loadProducts() {
   const box = document.getElementById("products");
   box.textContent = "Memuat produk...";
@@ -259,7 +262,6 @@ async function loadProducts() {
   try {
     const products = await request("/products");
 
-    // Isi pilihan produk pada formulir penjualan
     const saleSelect = document.getElementById("saleProduct");
     saleSelect.innerHTML = '<option value="">Pilih produk</option>';
 
@@ -416,7 +418,8 @@ document.getElementById("productForm").addEventListener("submit", async e => {
     saveButton.disabled = false;
   }
 });
-  // Tampilkan informasi stok saat produk penjualan dipilih
+
+/* INFORMASI STOK SAAT PRODUK DIPILIH */
 saleProduct.addEventListener("change", async () => {
   const productId = saleProduct.value;
 
@@ -440,8 +443,8 @@ saleProduct.addEventListener("change", async () => {
   }
 });
 
-// Simpan penjualan
-saleForm.addEventListener("submit", async (event) => {
+/* SIMPAN PENJUALAN */
+saleForm.addEventListener("submit", async event => {
   event.preventDefault();
 
   const productId = saleProduct.value;
@@ -477,51 +480,55 @@ saleForm.addEventListener("submit", async (event) => {
     alert("Gagal menyimpan penjualan: " + error.message);
   }
 });
-
-// Muat riwayat penjualan
-
+  /* LAPORAN DAN RIWAYAT PENJUALAN */
 function resetReport() {
   document.getElementById("reportStart").value = "";
   document.getElementById("reportEnd").value = "";
   loadSales();
 }
+
 async function loadSales() {
   try {
     const sales = await request("/sales");
     const start = document.getElementById("reportStart").value;
-const end = document.getElementById("reportEnd").value;
+    const end = document.getElementById("reportEnd").value;
 
-const filteredSales = sales.filter(sale => {
-  const rawDate = sale.created_at || sale.date || "";
-  if (!rawDate) return !start && !end;
+    const filteredSales = sales.filter(sale => {
+      const rawDate = sale.created_at || sale.date || "";
+      if (!rawDate) return !start && !end;
 
-  const saleDate = String(rawDate).slice(0, 10);
+      const saleDate = String(rawDate).slice(0, 10);
 
-  if (start && saleDate < start) return false;
-  if (end && saleDate > end) return false;
+      if (start && saleDate < start) return false;
+      if (end && saleDate > end) return false;
 
-  return true;
-});
+      return true;
+    });
 
-const revenue = filteredSales.reduce((sum, sale) => {
-  const total = Number(sale.total ?? sale.subtotal ??
-    (Number(sale.price || 0) * Number(sale.quantity || 0)));
-  return sum + total;
-}, 0);
+    const revenue = filteredSales.reduce((sum, sale) => {
+      const total = Number(
+        sale.total ??
+        sale.subtotal ??
+        (Number(sale.price || 0) * Number(sale.quantity || 0))
+      );
+      return sum + total;
+    }, 0);
 
-const quantity = filteredSales.reduce(
-  (sum, sale) => sum + Number(sale.quantity || 0), 0
-);
+    const quantity = filteredSales.reduce(
+      (sum, sale) => sum + Number(sale.quantity || 0),
+      0
+    );
 
-document.getElementById("reportRevenue").textContent = rupiah(revenue);
-document.getElementById("reportQuantity").textContent = quantity;
-document.getElementById("reportTransactions").textContent = filteredSales.length;
+    document.getElementById("reportRevenue").textContent = rupiah(revenue);
+    document.getElementById("reportQuantity").textContent = quantity;
+    document.getElementById("reportTransactions").textContent = filteredSales.length;
+
     salesTableBody.innerHTML = "";
 
     if (!filteredSales.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 5;
+      cell.colSpan = 6;
       cell.textContent = "Belum ada riwayat penjualan.";
       row.appendChild(cell);
       salesTableBody.appendChild(row);
@@ -535,8 +542,8 @@ document.getElementById("reportTransactions").textContent = filteredSales.length
         sale.created_at || sale.date || "-",
         sale.product_name || sale.name || "-",
         sale.quantity,
-        rupiah(sale.price || 0),
-        rupiah(sale.total || sale.subtotal || 0)
+        rupiah(sale.unit_price ?? sale.price ?? 0),
+        rupiah(sale.total ?? sale.subtotal ?? 0)
       ];
 
       values.forEach(value => {
@@ -545,20 +552,43 @@ document.getElementById("reportTransactions").textContent = filteredSales.length
         row.appendChild(cell);
       });
 
+      const actionCell = document.createElement("td");
+      const deleteButton = document.createElement("button");
+
+      deleteButton.textContent = "Hapus";
+      deleteButton.className = "danger";
+      deleteButton.onclick = () => deleteSale(sale.id);
+
+      actionCell.appendChild(deleteButton);
+      row.appendChild(actionCell);
       salesTableBody.appendChild(row);
     });
   } catch (error) {
     salesTableBody.innerHTML = "";
     const row = document.createElement("tr");
     const cell = document.createElement("td");
-    cell.colSpan = 5;
+    cell.colSpan = 6;
     cell.textContent = "Gagal memuat riwayat: " + error.message;
     row.appendChild(cell);
     salesTableBody.appendChild(row);
   }
 }
 
-// Edit produk
+/* HAPUS TRANSAKSI DAN KEMBALIKAN STOK */
+async function deleteSale(id) {
+  if (!confirm("Hapus transaksi ini dan kembalikan stok barang?")) return;
+
+  try {
+    await request(`/sales/${id}`, { method: "DELETE" });
+    alert("Transaksi berhasil dihapus. Stok sudah dikembalikan.");
+    await loadProducts();
+    await loadSales();
+  } catch (error) {
+    alert("Gagal menghapus transaksi: " + error.message);
+  }
+}
+
+/* EDIT PRODUK */
 async function editProduct(id) {
   try {
     const products = await request("/products");
@@ -615,7 +645,7 @@ async function editProduct(id) {
   }
 }
 
-// Login otomatis jika token masih tersimpan
+/* LOGIN OTOMATIS JIKA TOKEN MASIH TERSIMPAN */
 if (token) {
   showApp();
 }
