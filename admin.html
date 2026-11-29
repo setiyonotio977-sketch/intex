@@ -102,6 +102,28 @@ button:disabled{opacity:.5}
   </section>
 
   <section class="card">
+    <h2>Input Penjualan</h2>
+    <form id="saleForm">
+      <label>Produk</label>
+      <select id="saleProduct" required style="width:100%;font:inherit;padding:12px;border:1px solid #ccc;border-radius:7px;margin:5px 0 12px">
+        <option value="">Pilih produk</option>
+      </select>
+
+      <label>Jumlah terjual</label>
+      <input id="saleQuantity" type="number" min="1" step="1" value="1" required>
+      <p id="saleInfo" class="small"></p>
+      <button type="submit" id="saleButton">Simpan Penjualan</button>
+    </form>
+    <div id="saleMessage"></div>
+  </section>
+
+  <section class="card">
+    <h2>Riwayat Penjualan</h2>
+    <button type="button" class="secondary" onclick="loadSales()">Muat Ulang Riwayat</button>
+    <div id="salesHistory">Memuat riwayat...</div>
+  </section>
+
+  <section class="card">
     <h2>Daftar Produk</h2>
     <div id="products">Memuat produk...</div>
   </section>
@@ -109,17 +131,17 @@ button:disabled{opacity:.5}
 </main>
 
 <script>
-const API = "https://intex-admin-api.setiyonotio977.workers.dev";
+  const API = "https://intex-admin-api.setiyonotio977.workers.dev";
 let token = sessionStorage.getItem("intex_token") || "";
 
-async function request(path, options={}) {
+async function request(path, options = {}) {
   options.headers = {
-    "Content-Type":"application/json",
-    "Authorization":"Bearer "+token,
-    ...(options.headers||{})
+    "Content-Type": "application/json",
+    "Authorization": "Bearer " + token,
+    ...(options.headers || {})
   };
 
-  const r = await fetch(API+path, options);
+  const r = await fetch(API + path, options);
   const data = await r.json();
 
   if (!r.ok) throw new Error(data.error || "Permintaan gagal");
@@ -127,37 +149,38 @@ async function request(path, options={}) {
 }
 
 /* LOGIN */
-async function login(){
+async function login() {
   const msg = document.getElementById("message");
   msg.textContent = "";
 
-  try{
-    const r = await fetch(API+"/login",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        password:document.getElementById("password").value
+  try {
+    const r = await fetch(API + "/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        password: document.getElementById("password").value
       })
     });
 
     const data = await r.json();
-    if(!r.ok) throw new Error(data.error || "Login gagal");
+    if (!r.ok) throw new Error(data.error || "Login gagal");
 
     token = data.token;
-    sessionStorage.setItem("intex_token",token);
+    sessionStorage.setItem("intex_token", token);
     showApp();
-  }catch(e){
+  } catch (e) {
     msg.textContent = e.message;
   }
 }
 
-function showApp(){
+function showApp() {
   document.getElementById("login").style.display = "none";
   document.getElementById("app").style.display = "block";
   loadProducts();
+  loadSales();
 }
 
-function logout(){
+function logout() {
   token = "";
   sessionStorage.removeItem("intex_token");
   document.getElementById("app").style.display = "none";
@@ -165,26 +188,53 @@ function logout(){
 }
 
 /* FORMAT HARGA */
-function rupiah(n){
-  return "Rp"+Number(n||0).toLocaleString("id-ID");
+function rupiah(n) {
+  return "Rp" + Number(n || 0).toLocaleString("id-ID");
+}
+
+/* AMANKAN TEKS HTML */
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
+}
+
+function escapeAttr(s) {
+  return escapeHtml(s);
 }
 
 /* TAMPILKAN PRODUK */
-async function loadProducts(){
+async function loadProducts() {
   const box = document.getElementById("products");
   box.textContent = "Memuat produk...";
 
-  try{
+  try {
     const products = await request("/products");
 
-    if(!products.length){
+    // Isi pilihan produk pada formulir penjualan
+    const saleSelect = document.getElementById("saleProduct");
+    saleSelect.innerHTML = '<option value="">Pilih produk</option>';
+
+    products.forEach(p => {
+      const option = document.createElement("option");
+      option.value = p.id;
+      option.textContent =
+        `${p.name} — stok ${p.stock} — ${rupiah(p.selling_price)}`;
+      saleSelect.appendChild(option);
+    });
+
+    if (!products.length) {
       box.textContent = "Belum ada produk.";
       return;
     }
 
     box.innerHTML = "";
 
-    products.forEach(p=>{
+    products.forEach(p => {
       const div = document.createElement("div");
       div.className = "product";
 
@@ -195,7 +245,7 @@ async function loadProducts(){
       div.innerHTML = `
         ${img}
         <h3>${escapeHtml(p.name)}</h3>
-        <p>${escapeHtml(p.category||"")}</p>
+        <p>${escapeHtml(p.category || "")}</p>
         <p>Modal: ${rupiah(p.cost_price)}</p>
         <p>Harga jual: <b>${rupiah(p.selling_price)}</b></p>
         <p>Stok: ${p.stock}</p>
@@ -205,27 +255,13 @@ async function loadProducts(){
         </div>
       `;
 
-      div.querySelector("[data-edit]").onclick = ()=>editProduct(p);
-      div.querySelector("[data-delete]").onclick = ()=>deleteProduct(p.id);
+      div.querySelector("[data-edit]").onclick = () => editProduct(p);
+      div.querySelector("[data-delete]").onclick = () => deleteProduct(p.id);
       box.appendChild(div);
     });
-  }catch(e){
+  } catch (e) {
     box.textContent = e.message;
   }
-}
-
-function escapeHtml(s){
-  return String(s).replace(/[&<>"']/g,c=>({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#39;"
-  }[c]));
-}
-
-function escapeAttr(s){
-  return escapeHtml(s);
 }
 
 /* PILIH DAN PREVIEW FOTO */
@@ -234,24 +270,24 @@ const photoPreview = document.getElementById("photoPreview");
 const photoStatus = document.getElementById("photoStatus");
 let selectedPhoto = null;
 
-photoInput.addEventListener("change",()=>{
+photoInput.addEventListener("change", () => {
   selectedPhoto = photoInput.files[0] || null;
   document.getElementById("image").value = "";
   photoPreview.style.display = "none";
   photoStatus.textContent = "";
 
-  if(!selectedPhoto) return;
+  if (!selectedPhoto) return;
 
-  const allowedTypes = ["image/jpeg","image/png","image/webp"];
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
-  if(!allowedTypes.includes(selectedPhoto.type)){
+  if (!allowedTypes.includes(selectedPhoto.type)) {
     photoStatus.textContent = "Pilih foto JPG, PNG, atau WEBP.";
     photoInput.value = "";
     selectedPhoto = null;
     return;
   }
 
-  if(selectedPhoto.size > 5 * 1024 * 1024){
+  if (selectedPhoto.size > 5 * 1024 * 1024) {
     photoStatus.textContent = "Ukuran foto maksimal 5 MB.";
     photoInput.value = "";
     selectedPhoto = null;
@@ -264,25 +300,25 @@ photoInput.addEventListener("change",()=>{
 });
 
 /* UPLOAD FOTO KE CLOUDFLARE R2 */
-async function uploadPhoto(){
-  if(!selectedPhoto){
+async function uploadPhoto() {
+  if (!selectedPhoto) {
     return document.getElementById("image").value.trim();
   }
 
   photoStatus.textContent = "Sedang mengunggah foto...";
 
-  const response = await fetch(API+"/upload",{
-    method:"POST",
-    headers:{
-      "Authorization":"Bearer "+token,
-      "Content-Type":selectedPhoto.type
+  const response = await fetch(API + "/upload", {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + token,
+      "Content-Type": selectedPhoto.type
     },
-    body:selectedPhoto
+    body: selectedPhoto
   });
 
   const data = await response.json();
 
-  if(!response.ok){
+  if (!response.ok) {
     throw new Error(data.error || "Gagal mengunggah foto.");
   }
 
@@ -295,7 +331,7 @@ async function uploadPhoto(){
 }
 
 /* SIMPAN PRODUK BARU */
-document.getElementById("productForm").addEventListener("submit",async e=>{
+document.getElementById("productForm").addEventListener("submit", async e => {
   e.preventDefault();
 
   const msg = document.getElementById("formMessage");
@@ -304,21 +340,21 @@ document.getElementById("productForm").addEventListener("submit",async e=>{
   msg.textContent = "";
   saveButton.disabled = true;
 
-  try{
+  try {
     const image_url = await uploadPhoto();
 
     const p = {
-      name:document.getElementById("name").value.trim(),
-      category:document.getElementById("category").value.trim(),
-      cost_price:Number(document.getElementById("cost").value),
-      stock:Number(document.getElementById("stock").value),
+      name: document.getElementById("name").value.trim(),
+      category: document.getElementById("category").value.trim(),
+      cost_price: Number(document.getElementById("cost").value),
+      stock: Number(document.getElementById("stock").value),
       image_url,
-      description:document.getElementById("description").value.trim()
+      description: document.getElementById("description").value.trim()
     };
 
-    await request("/products",{
-      method:"POST",
-      body:JSON.stringify(p)
+    await request("/products", {
+      method: "POST",
+      body: JSON.stringify(p)
     });
 
     msg.textContent = "Produk berhasil disimpan.";
@@ -330,66 +366,190 @@ document.getElementById("productForm").addEventListener("submit",async e=>{
     selectedPhoto = null;
 
     loadProducts();
-  }catch(err){
+  } catch (err) {
     msg.textContent = err.message;
-  }finally{
+  } finally {
     saveButton.disabled = false;
   }
 });
+  // Tampilkan informasi stok saat produk penjualan dipilih
+saleProduct.addEventListener("change", async () => {
+  const productId = saleProduct.value;
 
-/* EDIT PRODUK */
-async function editProduct(p){
-  const name = prompt("Nama produk:",p.name);
-  if(name===null)return;
+  if (!productId) {
+    saleInfo.textContent = "";
+    return;
+  }
 
-  const category = prompt("Kategori:",p.category||"");
-  if(category===null)return;
+  try {
+    const products = await request("/products");
+    const product = products.find(p => String(p.id) === String(productId));
 
-  const cost = prompt("Harga modal:",p.cost_price);
-  if(cost===null)return;
+    if (product) {
+      saleInfo.textContent =
+        `Stok tersedia: ${product.stock} | Harga: ${rupiah(product.price)}`;
+    } else {
+      saleInfo.textContent = "";
+    }
+  } catch (error) {
+    saleInfo.textContent = error.message;
+  }
+});
 
-  const stock = prompt("Stok:",p.stock);
-  if(stock===null)return;
+// Simpan penjualan
+saleForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
 
-  const image = prompt("URL foto:",p.image_url||"");
-  if(image===null)return;
+  const productId = saleProduct.value;
+  const quantity = Number(saleQuantity.value);
 
-  const description = prompt("Deskripsi:",p.description||"");
-  if(description===null)return;
+  if (!productId) {
+    alert("Pilih produk terlebih dahulu.");
+    return;
+  }
 
-  try{
-    await request("/products/"+p.id,{
-      method:"PUT",
-      body:JSON.stringify({
-        name,
-        category,
-        cost_price:Number(cost),
-        stock:Number(stock),
-        image_url:image,
-        description
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    alert("Jumlah penjualan harus minimal 1.");
+    return;
+  }
+
+  try {
+    await request("/sales", {
+      method: "POST",
+      body: JSON.stringify({
+        product_id: Number(productId),
+        quantity
       })
     });
 
-    loadProducts();
-  }catch(e){
-    alert(e.message);
+    alert("Penjualan berhasil disimpan.");
+    saleQuantity.value = "1";
+
+    await loadProducts();
+    await loadSales();
+
+    saleProduct.dispatchEvent(new Event("change"));
+  } catch (error) {
+    alert("Gagal menyimpan penjualan: " + error.message);
+  }
+});
+
+// Muat riwayat penjualan
+async function loadSales() {
+  try {
+    const sales = await request("/sales");
+    salesTableBody.innerHTML = "";
+
+    if (!sales.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 5;
+      cell.textContent = "Belum ada riwayat penjualan.";
+      row.appendChild(cell);
+      salesTableBody.appendChild(row);
+      return;
+    }
+
+    sales.forEach(sale => {
+      const row = document.createElement("tr");
+
+      const values = [
+        sale.created_at || sale.date || "-",
+        sale.product_name || sale.name || "-",
+        sale.quantity,
+        rupiah(sale.price || 0),
+        rupiah(sale.total || sale.subtotal || 0)
+      ];
+
+      values.forEach(value => {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
+      });
+
+      salesTableBody.appendChild(row);
+    });
+  } catch (error) {
+    salesTableBody.innerHTML = "";
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 5;
+    cell.textContent = "Gagal memuat riwayat: " + error.message;
+    row.appendChild(cell);
+    salesTableBody.appendChild(row);
   }
 }
 
-/* HAPUS PRODUK */
-async function deleteProduct(id){
-  if(!confirm("Yakin ingin menghapus produk ini?"))return;
+// Edit produk
+async function editProduct(id) {
+  try {
+    const products = await request("/products");
+    const product = products.find(p => String(p.id) === String(id));
 
-  try{
-    await request("/products/"+id,{method:"DELETE"});
-    loadProducts();
-  }catch(e){
-    alert(e.message);
+    if (!product) {
+      alert("Produk tidak ditemukan.");
+      return;
+    }
+
+    const name = prompt("Nama produk:", product.name);
+    if (name === null) return;
+
+    const priceText = prompt("Harga:", product.price);
+    if (priceText === null) return;
+
+    const stockText = prompt("Stok:", product.stock);
+    if (stockText === null) return;
+
+    const price = Number(priceText);
+    const stock = Number(stockText);
+
+    if (!name.trim()) {
+      alert("Nama produk tidak boleh kosong.");
+      return;
+    }
+
+    if (!Number.isFinite(price) || price < 0) {
+      alert("Harga tidak valid.");
+      return;
+    }
+
+    if (!Number.isInteger(stock) || stock < 0) {
+      alert("Stok harus berupa bilangan bulat 0 atau lebih.");
+      return;
+    }
+
+    await request(`/products/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ name: name.trim(), price, stock })
+    });
+
+    alert("Produk berhasil diperbarui.");
+    await loadProducts();
+  } catch (error) {
+    alert("Gagal mengedit produk: " + error.message);
   }
 }
 
-/* OTOMATIS MASUK JIKA TOKEN MASIH ADA */
-if(token)showApp();
+// Hapus produk
+async function deleteProduct(id) {
+  if (!confirm("Yakin ingin menghapus produk ini?")) return;
+
+  try {
+    await request(`/products/${id}`, {
+      method: "DELETE"
+    });
+
+    alert("Produk berhasil dihapus.");
+    await loadProducts();
+  } catch (error) {
+    alert("Gagal menghapus produk: " + error.message);
+  }
+}
+
+// Login otomatis jika token masih tersimpan
+if (token) {
+  showApp();
+}
 </script>
 </body>
 </html>
