@@ -512,13 +512,13 @@ async function editProduct(id) {
     const name = prompt("Nama produk:", product.name);
     if (name === null) return;
 
-    const priceText = prompt("Harga:", product.price);
-    if (priceText === null) return;
+    const costText = prompt("Harga modal:", product.cost_price);
+    if (costText === null) return;
 
     const stockText = prompt("Stok:", product.stock);
     if (stockText === null) return;
 
-    const price = Number(priceText);
+    const cost_price = Number(costText);
     const stock = Number(stockText);
 
     if (!name.trim()) {
@@ -526,8 +526,8 @@ async function editProduct(id) {
       return;
     }
 
-    if (!Number.isFinite(price) || price < 0) {
-      alert("Harga tidak valid.");
+    if (!Number.isFinite(cost_price) || cost_price < 0) {
+      alert("Harga modal tidak valid.");
       return;
     }
 
@@ -538,29 +538,20 @@ async function editProduct(id) {
 
     await request(`/products/${id}`, {
       method: "PUT",
-      body: JSON.stringify({ name: name.trim(), price, stock })
+      body: JSON.stringify({
+        name: name.trim(),
+        category: product.category || "",
+        cost_price,
+        stock,
+        image_url: product.image_url || "",
+        description: product.description || ""
+      })
     });
 
     alert("Produk berhasil diperbarui.");
     await loadProducts();
   } catch (error) {
     alert("Gagal mengedit produk: " + error.message);
-  }
-}
-
-// Hapus produk
-async function deleteProduct(id) {
-  if (!confirm("Yakin ingin menghapus produk ini?")) return;
-
-  try {
-    await request(`/products/${id}`, {
-      method: "DELETE"
-    });
-
-    alert("Produk berhasil dihapus.");
-    await loadProducts();
-  } catch (error) {
-    alert("Gagal menghapus produk: " + error.message);
   }
 }
 
