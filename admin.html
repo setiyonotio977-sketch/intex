@@ -114,7 +114,20 @@ button:disabled{opacity:.5}
       <p id="saleInfo" class="small"></p>
       <button type="submit" id="saleButton">Simpan Penjualan</button>
     </form>
-    <div id="saleMessage"></div>
+    <table style="width:100%;border-collapse:collapse;margin-top:12px">
+  <thead>
+    <tr>
+      <th>Tanggal</th>
+      <th>Produk</th>
+      <th>Jumlah</th>
+      <th>Harga</th>
+      <th>Total</th>
+    </tr>
+  </thead>
+  <tbody id="salesTableBody">
+    <tr><td colspan="5">Memuat riwayat...</td></tr>
+  </tbody>
+</table>
   </section>
 
   <section class="card">
@@ -131,6 +144,11 @@ button:disabled{opacity:.5}
 </main>
 
 <script>
+  const salesTableBody = document.getElementById("salesTableBody");
+const saleProduct = document.getElementById("saleProduct");
+const saleInfo = document.getElementById("saleInfo");
+const saleForm = document.getElementById("saleForm");
+const saleQuantity = document.getElementById("saleQuantity");
   const API = "https://intex-admin-api.setiyonotio977.workers.dev";
 let token = sessionStorage.getItem("intex_token") || "";
 
@@ -255,7 +273,7 @@ async function loadProducts() {
         </div>
       `;
 
-      div.querySelector("[data-edit]").onclick = () => editProduct(p);
+      div.querySelector("[data-edit]").onclick = () => editProduct(p.id);
       div.querySelector("[data-delete]").onclick = () => deleteProduct(p.id);
       box.appendChild(div);
     });
@@ -387,7 +405,7 @@ saleProduct.addEventListener("change", async () => {
 
     if (product) {
       saleInfo.textContent =
-        `Stok tersedia: ${product.stock} | Harga: ${rupiah(product.price)}`;
+        `Stok tersedia: ${product.stock} | Harga: ${rupiah(product.selling_price)}`;
     } else {
       saleInfo.textContent = "";
     }
