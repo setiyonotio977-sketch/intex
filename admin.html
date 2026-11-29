@@ -114,7 +114,39 @@ button:disabled{opacity:.5}
       <p id="saleInfo" class="small"></p>
       <button type="submit" id="saleButton">Simpan Penjualan</button>
     </form>
-    <table style="width:100%;border-collapse:collapse;margin-top:12px">
+  </section>
+  <section class="card">
+  <h2>Laporan Penjualan</h2>
+
+  <label>Dari tanggal</label>
+  <input id="reportStart" type="date">
+
+  <label>Sampai tanggal</label>
+  <input id="reportEnd" type="date">
+
+  <button type="button" onclick="loadSales()">Tampilkan Laporan</button>
+  <button type="button" class="secondary" onclick="resetReport()">Semua Tanggal</button>
+
+  <div class="grid" style="margin-top:15px">
+    <div>
+      <p class="small">Total omzet</p>
+      <h3 id="reportRevenue">Rp0</h3>
+    </div>
+    <div>
+      <p class="small">Barang terjual</p>
+      <h3 id="reportQuantity">0</h3>
+    </div>
+    <div>
+      <p class="small">Jumlah transaksi</p>
+      <h3 id="reportTransactions">0</h3>
+    </div>
+  </div>
+</section>
+
+  <section class="card">
+    <h2>Riwayat Penjualan</h2>
+    <button type="button" class="secondary" onclick="loadSales()">Muat Ulang Riwayat</button>
+     <table style="width:100%;border-collapse:collapse;margin-top:12px">
   <thead>
     <tr>
       <th>Tanggal</th>
@@ -128,12 +160,6 @@ button:disabled{opacity:.5}
     <tr><td colspan="5">Memuat riwayat...</td></tr>
   </tbody>
 </table>
-  </section>
-
-  <section class="card">
-    <h2>Riwayat Penjualan</h2>
-    <button type="button" class="secondary" onclick="loadSales()">Muat Ulang Riwayat</button>
-    <div id="salesHistory">Memuat riwayat...</div>
   </section>
 
   <section class="card">
@@ -453,12 +479,46 @@ saleForm.addEventListener("submit", async (event) => {
 });
 
 // Muat riwayat penjualan
+
+function resetReport() {
+  document.getElementById("reportStart").value = "";
+  document.getElementById("reportEnd").value = "";
+  loadSales();
+}
 async function loadSales() {
   try {
     const sales = await request("/sales");
+    const start = document.getElementById("reportStart").value;
+const end = document.getElementById("reportEnd").value;
+
+const filteredSales = sales.filter(sale => {
+  const rawDate = sale.created_at || sale.date || "";
+  if (!rawDate) return !start && !end;
+
+  const saleDate = String(rawDate).slice(0, 10);
+
+  if (start && saleDate < start) return false;
+  if (end && saleDate > end) return false;
+
+  return true;
+});
+
+const revenue = filteredSales.reduce((sum, sale) => {
+  const total = Number(sale.total ?? sale.subtotal ??
+    (Number(sale.price || 0) * Number(sale.quantity || 0)));
+  return sum + total;
+}, 0);
+
+const quantity = filteredSales.reduce(
+  (sum, sale) => sum + Number(sale.quantity || 0), 0
+);
+
+document.getElementById("reportRevenue").textContent = rupiah(revenue);
+document.getElementById("reportQuantity").textContent = quantity;
+document.getElementById("reportTransactions").textContent = filteredSales.length;
     salesTableBody.innerHTML = "";
 
-    if (!sales.length) {
+    if (!filteredSales.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
       cell.colSpan = 5;
@@ -468,7 +528,7 @@ async function loadSales() {
       return;
     }
 
-    sales.forEach(sale => {
+    filteredSales.forEach(sale => {
       const row = document.createElement("tr");
 
       const values = [
